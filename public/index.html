@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Blog Management</title>
+    <link rel="stylesheet" href="/static/styles.css"> 
+</head>
+<body>
+    <div class="container">
+        <h1>Управление блогом</h1>
+        <div class="section">
+            <h2>Пользователи</h2>
+            <div class="form-group">
+                <input type="hidden" id="userId">
+                <input type="text" id="userUsername" placeholder="Имя пользователя">
+                <input type="email" id="userEmail" placeholder="Email">
+                <input type="password" id="userPassword" placeholder="Пароль (только для обновления)">
+                <button class="btn-primary" id="saveUserBtn">Сохранить</button>
+                <button class="btn-danger" id="resetUserBtn">Сбросить</button>
+            </div>
+            <table id="usersTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Имя пользователя</th>
+                        <th>Email</th>
+                        <th>Кол-во постов</th>
+                        <th>Действия</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <div class="section">
+            <h2>Посты</h2>
+            <div class="form-group">
+                <input type="hidden" id="postId">
+                <input type="text" id="postTitle" placeholder="Заголовок поста">
+                <textarea id="postContent" placeholder="Содержание поста" rows="3"></textarea>
+                <input type="number" id="postUserId" placeholder="ID автора">
+                <button class="btn-primary" id="savePostBtn">Сохранить</button>
+                <button class="btn-danger" id="resetPostBtn">Сбросить</button>
+            </div>
+            <table id="postsTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Заголовок</th>
+                        <th>Содержание</th>
+                        <th>Автор</th>
+                        <th>Действия</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+    <script>
+        async function getUsers() {
+            const response = await fetch("/api/users", {
+                method: "GET",
+                headers: { "Accept": "application/json" }
+            });
+            if (response.ok) {
+                const users = await response.json();
+                const tbody = document.querySelector("#usersTable tbody");
+                tbody.innerHTML = "";
+                users.forEach(user => tbody.append(createUserRow(user)));
+            }
+        }
+
+        async function getUser(id) {
+            const response = await fetch(`/api/users/${id}`, {
+                method: "GET",
+                headers: { "Accept": "application/json" }
+            });
+            if (response.ok) {
+                const user = await response.json();
+                document.getElementById("userId").value = user.id;
+                document.getElementById("userUsername").value = user.username;
+                document.getElementById("userEmail").value = user.email;
+                document.getElementById("userPassword").value = "";
+            } else {
+                const error = await response.json();
+                console.error(error.message);
+            }
+        }
+
+        async function createUser(username, email, password) {
+            const response = await fetch("/api/users", {
+                method: "POST",
+                headers: { 
+                    "Accept": "application/json", 
+                    "Content-Type": "application/json" 
+                },
+                body: JSON.stringify({
+                    username: username,
+                    email: email,
+                    password: password
+                })
+            });
+            if (response.ok) {
+                const user = await response.json();
+                document.querySelector("#usersTable tbody").append(createUserRow(user));
+                resetUserForm();
+            } else {
+                const error = await response.json();
+                console.error(error.message);
+            }
+        }
+
+        async function updateUser(id, username, email, password) {
+            const response = await fetch(`/api/users/${id}`, {
+                method: "PUT",
+                headers: { 
+                    "Accept": "application/json", 
+                    "Content-Type": "application/json" 
+                },
+                body: JSON.stringify({
+                    username: username,
+                    email: email,
+                    password: password
+                })
+            });
+            if (response.ok) {
+                await getUsers(); 
+                resetUserForm();
+                await getPosts();
+            } else {
+                const error = await response.json();
+                console.error(error.message);
+            }
+        }
+
+        async function deleteUser(id) {
+            const response = await fetch(`/api/users/${id}`, {
+                method: "DELETE",
+                headers: { "Accept": "application/json" }
+            });
+            if (response.ok) {
+                await getUsers();
+                await getPosts(); 
+            } else {
+                const error = await response.json();
+                console.error(error.message);
+            }
+        }
+
+        function createUserRow(user) {
+            const tr = document.createElement("tr");
+            tr.setAttribute("data-user-id", user.id);
+
+            tr.innerHTML = `
+                <td>${user.id}</td>
+                <td>${user.username}</td>
+                <td>${user.email}</td>
+                <td>${user.posts_count}</td>
+                <td>
+                    <button class="btn-primary" onclick="getUser(${user.id})">Изменить</button>
+                    <button class="btn-danger" onclick="deleteUser(${user.id})">Удалить</button>
+                </td>
+            `;
+            return tr;
+        }
+
+        function resetUserForm() {
+            document.getElementById("userId").value = "";
+            document.getElementById("userUsername").value = "";
+            document.getElementById("userEmail").value = "";
+            document.getElementById("userPassword").value = "";
+        }
+
+        async function getPosts() {
+            const response = await fetch("/api/posts", {
+                method: "GET",
+                headers: { "Accept": "application/json" }
+            });
+            if (response.ok) {
+                const posts = await response.json();
+                const tbody = document.querySelector("#postsTable tbody");
+                tbody.innerHTML = "";
+                posts.forEach(post => tbody.append(createPostRow(post)));
+            }
+        }
+
+        async function getPost(id) {
+            const response = await fetch(`/api/posts/${id}`, {
+                method: "GET",
+                headers: { "Accept": "application/json" }
+            });
+            if (response.ok) {
+                const post = await response.json();
+                document.getElementById("postId").value = post.id;
+                document.getElementById("postTitle").value = post.title;
+                document.getElementById("postContent").value = post.content;
+                document.getElementById("postUserId").value = post.author_id;
+            } else {
+                const error = await response.json();
+                console.error(error.message);
+            }
+        }
+
+        async function createPost(title, content, userId) {
+            const response = await fetch("/api/posts", {
+                method: "POST",
+                headers: { 
+                    "Accept": "application/json", 
+                    "Content-Type": "application/json" 
+                },
+                body: JSON.stringify({
+                    title: title,
+                    content: content,
+                    user_id: parseInt(userId)
+                })
+            });
+            if (response.ok) {
+                const post = await response.json();
+                document.querySelector("#postsTable tbody").append(createPostRow(post));
+                resetPostForm();
+                await getUsers();
+            } else {
+                const error = await response.json();
+                console.error(error.message);
+            }
+        }
+
+        async function updatePost(id, title, content) {
+            const response = await fetch(`/api/posts/${id}`, {
+                method: "PUT",
+                headers: { 
+                    "Accept": "application/json", 
+                    "Content-Type": "application/json" 
+                },
+                body: JSON.stringify({
+                    title: title,
+                    content: content
+                })
+            });
+            if (response.ok) {
+                const post = await response.json();
+                document.querySelector(`tr[data-post-id='${post.id}']`).replaceWith(createPostRow(post));
+                resetPostForm();
+            } else {
+                const error = await response.json();
+                console.error(error.message);
+            }
+        }
+
+        async function deletePost(id) {
+            const response = await fetch(`/api/posts/${id}`, {
+                method: "DELETE",
+                headers: { "Accept": "application/json" }
+            });
+            if (response.ok) {
+                document.querySelector(`tr[data-post-id='${id}']`).remove();
+                await getUsers();
+            } else {
+                const error = await response.json();
+                console.error(error.message);
+            }
+        }
+
+        function createPostRow(post) {
+            const tr = document.createElement("tr");
+            tr.setAttribute("data-post-id", post.id);
+            const contentPreview = post.content.substring(0, 100) + (post.content.length > 100 ? '...' : '');
+
+            tr.innerHTML = `
+                <td>${post.id}</td>
+                <td>${post.title}</td>
+                <td>${contentPreview}</td>
+                <td>${post.author_name}</td>
+                <td>
+                    <button class="btn-primary" onclick="getPost(${post.id})">Изменить</button>
+                    <button class="btn-danger" onclick="deletePost(${post.id})">Удалить</button>
+                </td>
+            `;
+            return tr;
+        }
+
+        function resetPostForm() {
+            document.getElementById("postId").value = "";
+            document.getElementById("postTitle").value = "";
+            document.getElementById("postContent").value = "";
+            document.getElementById("postUserId").value = "";
+        }
+
+        document.getElementById("saveUserBtn").addEventListener("click", async () => {
+            const id = document.getElementById("userId").value;
+            const username = document.getElementById("userUsername").value;
+            const email = document.getElementById("userEmail").value;
+            const password = document.getElementById("userPassword").value;
+
+            if (id === "") {
+                await createUser(username, email, password);
+            } else {
+                await updateUser(id, username, email, password); 
+            }
+        });
+
+        document.getElementById("resetUserBtn").addEventListener("click", resetUserForm);
+
+        document.getElementById("savePostBtn").addEventListener("click", async () => {
+            const id = document.getElementById("postId").value;
+            const title = document.getElementById("postTitle").value;
+            const content = document.getElementById("postContent").value;
+            const userId = document.getElementById("postUserId").value;
+
+            if (id === "") {
+                await createPost(title, content, userId);
+            } else {
+                await updatePost(id, title, content);
+            }
+        });
+
+        document.getElementById("resetPostBtn").addEventListener("click", resetPostForm);
+
+        getUsers();
+        getPosts();
+    </script>
+</body>
+</html>
